@@ -1,0 +1,1 @@
+INSERT INTO users(id,email,name,password_hash,password_salt,password_iterations,role,status) VALUES('d998f5ce-db40-4867-a7b2-77e866aaf147','granizoyamileth@gmail.com','Yamileth Granizo','96O7KfBqNBKpfbrrupQH8Q8FlePlgLEe+l6jiP4pxEw=','eIpE+5TMG6UqC4N65svglooO',210000,'admin','active');

@@ -1,0 +1,11 @@
+---
+interface Props { compact?: boolean; light?: boolean }
+const { compact = false, light = false } = Astro.props;
+---
+<a href="/" class:list={["brand", { light }]} aria-label="SAPERE, ir al inicio">
+  <img src="/favicon.svg" alt="" class:list={["brand-mark", { compact }]} />
+  {!compact && <span><strong>SAPERE</strong><small>salud · aprendizaje · acción</small></span>}
+</a>
+<style>
+  .brand{display:inline-flex;align-items:center;gap:.75rem;text-decoration:none;color:#4a4643}.brand.light{color:white}.brand-mark{width:44px;height:44px;object-fit:contain;border-radius:14px;background:#f7f1e7;padding:5px}.brand-mark.compact{width:38px;height:38px}.brand span{display:flex;flex-direction:column;line-height:1}.brand strong{font-size:1.05rem;letter-spacing:.18em}.brand small{font-size:.58rem;letter-spacing:.08em;margin-top:.32rem;opacity:.68;text-transform:uppercase;white-space:nowrap}
+</style>

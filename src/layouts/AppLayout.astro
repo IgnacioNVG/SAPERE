@@ -1,0 +1,9 @@
+---
+import '../styles/index.css';
+import Brand from '../components/Brand.astro';
+interface Props { title: string; active?: string; wide?: boolean }
+const { title, active = 'inicio', wide = false } = Astro.props;
+const links=[{id:'inicio',href:'/aula',icon:'⌂',label:'Inicio'},{id:'cursos',href:'/aula/cursos',icon:'▤',label:'Mis cursos'},{id:'actividades',href:'/aula/actividades',icon:'✓',label:'Actividades'},{id:'certificados',href:'/aula/certificados',icon:'◇',label:'Certificados'},{id:'perfil',href:'/aula/perfil',icon:'○',label:'Mi perfil'}];
+---
+<!doctype html><html lang="es"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width"/><meta name="description" content="Campus virtual SAPERE"/><link rel="icon" type="image/svg+xml" href="/favicon.svg"/><meta name="theme-color" content="#8fa382"/><title>{title} | Campus SAPERE</title></head><body class="app-shell"><aside class="app-sidebar"><Brand/><nav aria-label="Campus">{links.map(link=><a class:list={{active:active===link.id}} href={link.href}><span>{link.icon}</span>{link.label}</a>)}</nav><div class="sidebar-help"><b>¿Necesitas ayuda?</b><small>Estamos para acompañarte.</small><a href="mailto:soporte@sapere.cl">Contactar soporte →</a></div><a class="logout" href="/">↗ Cerrar sesión</a></aside><div class="app-main"><header class="app-topbar"><button class="menu-button" aria-label="Abrir menú">☰</button><div class="mobile-brand"><Brand compact/></div><div class="user-chip"><span>MC</span><div><b>María Contreras</b><small>Estudiante</small></div></div></header><main class:list={["app-content",{wide}]}><slot/></main></div><script>document.querySelector('.menu-button')?.addEventListener('click',()=>document.querySelector('.app-sidebar')?.classList.toggle('open'));</script></body></html>
+<script is:inline src="/app-session.js"></script>

@@ -1,0 +1,1 @@
+UPDATE users SET password_hash='a2nZSIHF8UnoRH/0n3BQzu+00nf38LPtkJyzEk4QfIQ=',password_salt='yFaKZNxoxBMzMm+Xw6zGjMB1',password_iterations=100000,updated_at=CURRENT_TIMESTAMP WHERE email='granizoyamileth@gmail.com';

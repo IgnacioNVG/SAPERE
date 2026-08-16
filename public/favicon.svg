@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 788 1228" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+    <g transform="matrix(1,0,0,1,-741.582834,-714.418952)">
+        <g transform="matrix(1,0,0,1,412.033884,-30.733078)">
+            <g transform="matrix(1.292084,0,0,1.254425,-285.199362,-191.530722)">
+                <ellipse cx="939.6" cy="906.297" rx="141.734" ry="146.042" style="fill:rgb(152,159,135);"/>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,412.033884,-30.733078)">
+            <g transform="matrix(1,0,0,1,35,-18)">
+                <path d="M300.959,1155.273C300.975,938.853 476.622,763.152 692.966,763.152L693.009,763.152L692.987,1155.284L300.959,1155.273Z" style="fill:rgb(221,202,175);"/>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,412.033884,-30.733078)">
+            <g transform="matrix(1.016779,0,0,1.05271,23.540424,756.48672)">
+                <path d="M300.959,1155.273C300.975,938.853 476.622,763.152 692.966,763.152L693.009,763.152L692.987,1155.284L300.959,1155.273Z" style="fill:rgb(152,159,135);"/>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,412.033884,-30.733078)">
+            <g transform="matrix(0.000252,-1.019686,0.999952,0.000247,-427.305167,1854.583125)">
+                <path d="M300.959,1155.273C300.975,938.853 476.622,763.152 692.966,763.152L693.009,763.152L692.987,1155.284L300.959,1155.273Z" style="fill:rgb(185,164,174);"/>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,412.033884,-30.733078)">
+            <g transform="matrix(-0.000119,1.019574,-0.959175,-0.000112,1849.046699,841.448022)">
+                <path d="M300.959,1155.273C300.975,938.853 476.622,763.152 692.966,763.152L693.009,763.152L692.987,1155.284L300.959,1155.273Z" style="fill:rgb(217,163,130);"/>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,412.033884,-30.733078)">
+            <g transform="matrix(1.336119,0,0,1.213643,-331.637789,-430.919099)">
+                <rect x="801.923" y="1640.296" width="282.237" height="340.079" style="fill:rgb(221,202,175);"/>
+            </g>
+        </g>
+    </g>
+</svg>

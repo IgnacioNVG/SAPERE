@@ -1,0 +1,1 @@
+document.querySelector('.logout')?.addEventListener('click',async(event)=>{event.preventDefault();await fetch('/api/auth/logout',{method:'POST'});localStorage.removeItem('sapere_session');window.location.href='/'});

@@ -1,0 +1,35 @@
+---
+import type { Course } from '../data/courses';
+interface Props { course: Course; enrolled?: boolean }
+const { course, enrolled = false } = Astro.props;
+---
+<article class={`course-card accent-${course.accent}`} data-course-card data-course={course.slug} tabindex="0">
+  <div class="course-art" aria-hidden="true"><img src="/favicon.svg" alt="" /><span>{course.eyebrow}</span></div>
+  <div class="course-body">
+    <div class="meta"><span>{course.modality}</span><span>{course.duration}</span></div>
+    <h3>{course.title}</h3>
+    <p>{course.description}</p>
+    {enrolled ? (
+      <>
+        <div class="progress-copy"><span>{course.progress ? `${course.progress}% completado` : 'Aún no comenzaste'}</span><strong>{course.progress}%</strong></div>
+        <div class="progress"><i style={`width:${course.progress}%`}></i></div>
+        <a class="card-link primary-card-link" href={`/aula/${course.slug}`}>{course.progress ? 'Ir al curso' : 'Comenzar curso'} <span>→</span></a>
+      </>
+    ) : <a class="card-link primary-card-link" href={`/cursos/${course.slug}`}>Conocer el curso <span>→</span></a>}
+  </div>
+</article>
+<style>
+  .course-card{--accent:#8fa382;background:#fff;border-radius:2rem;overflow:hidden;border:1px solid rgba(74,70,67,.08);box-shadow:0 18px 50px rgba(74,70,67,.07);display:flex;flex-direction:column;transition:.25s}.course-card:hover{transform:translateY(-5px);box-shadow:0 24px 60px rgba(74,70,67,.12)}.accent-purple{--accent:#aa98a9}.accent-terracotta{--accent:#d49b82}.course-art{height:150px;background:color-mix(in srgb,var(--accent) 20%,#fdfaf3);position:relative;display:flex;align-items:flex-end;padding:1.2rem;overflow:hidden}.course-art:after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;background:var(--accent);right:-55px;top:-80px;opacity:.65}.course-art img{position:absolute;width:88px;height:116px;object-fit:contain;right:35px;top:22px;z-index:1;filter:drop-shadow(0 8px 10px rgba(74,70,67,.12))}.course-art span{background:#fff;padding:.45rem .7rem;border-radius:999px;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;font-weight:800;position:relative;z-index:2}.course-body{padding:1.45rem;display:flex;flex-direction:column;flex:1}.meta{display:flex;gap:.5rem;color:#68625e;font-size:.74rem;font-weight:700}.meta span+span:before{content:'·';margin-right:.5rem}.course-body h3{font-size:1.35rem;line-height:1.2;margin:.7rem 0;color:#393633}.course-body p{color:#6c6661;line-height:1.6;font-size:.91rem;flex:1}.card-link{display:flex;justify-content:space-between;align-items:center;margin-top:1.2rem;text-decoration:none;color:var(--accent);font-weight:800}.card-link span{font-size:1.35rem}.progress-copy{display:flex;justify-content:space-between;font-size:.72rem;margin-top:1rem;color:#6c6661}.progress{height:7px;background:#eee9e2;border-radius:999px;overflow:hidden;margin-top:.4rem}.progress i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+</style>
+<style>.course-card{cursor:pointer;outline:none}.course-card:focus-visible{box-shadow:0 0 0 4px rgba(143,163,130,.25)}</style>
+<script>
+  if(window.location.pathname.startsWith('/aula')) localStorage.setItem('sapere_session','active');
+  document.querySelectorAll<HTMLElement>('[data-course-card]').forEach((card) => {
+    const link=card.querySelector<HTMLAnchorElement>('.primary-card-link');
+    if(!link)return;
+    const destination=()=>localStorage.getItem('sapere_session')==='active'&&card.dataset.course?`/aula/${card.dataset.course}`:link.href;
+    card.addEventListener('click',(event)=>{if(!(event.target as HTMLElement).closest('a'))window.location.href=destination()});
+    card.addEventListener('keydown',(event)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href=destination()}});
+    link.addEventListener('click',(event)=>{if(localStorage.getItem('sapere_session')==='active'&&card.dataset.course){event.preventDefault();window.location.href=`/aula/${card.dataset.course}`}});
+  });
+</script>

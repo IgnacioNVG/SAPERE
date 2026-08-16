@@ -1,0 +1,2 @@
+import type {APIRoute} from 'astro';import {env} from 'cloudflare:workers';import {hashToken} from '../../../lib/auth';
+export const POST:APIRoute=async({cookies,redirect})=>{const token=cookies.get('sapere_session')?.value;if(token)await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await hashToken(token)).run();cookies.delete('sapere_session',{path:'/'});return redirect('/',303)};

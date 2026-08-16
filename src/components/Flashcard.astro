@@ -1,0 +1,47 @@
+---
+interface Props {
+  front?: string;
+  back?: string;
+}
+const { front, back } = Astro.props;
+---
+
+<div class="flashcard-container perspective-1000 w-full max-w-sm h-64 cursor-pointer group mb-8 mx-auto">
+  <div class="flashcard-inner relative w-full h-full text-center transition-transform duration-700 transform-style-3d group-[.flipped]:rotate-y-180">
+    
+    <!-- Front -->
+    <div class="flashcard-front absolute w-full h-full backface-hidden bg-white rounded-[3rem] shadow-sm flex items-center justify-center p-8 border-4 border-sapere-sage/10 hover:shadow-md transition">
+      <div class="text-2xl font-bold text-sapere-dark tracking-wide">
+        {front ? front : <slot name="front" />}
+      </div>
+      <div class="absolute bottom-4 right-6 text-sapere-sage/40">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>
+      </div>
+    </div>
+    
+    <!-- Back -->
+    <div class="flashcard-back absolute w-full h-full backface-hidden bg-sapere-cream rounded-[3rem] shadow-md flex items-center justify-center p-8 border-4 border-sapere-purple/10 rotate-y-180">
+      <div class="text-lg text-sapere-dark font-medium leading-relaxed">
+        {back ? back : <slot name="back" />}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<style>
+  .perspective-1000 { perspective: 1000px; }
+  .transform-style-3d { transform-style: preserve-3d; }
+  .backface-hidden { backface-visibility: hidden; }
+  .rotate-y-180 { transform: rotateY(180deg); }
+</style>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.flashcard-container').forEach(card => {
+      card.addEventListener('click', () => {
+        card.classList.toggle('flipped');
+      });
+    });
+  });
+</script>
