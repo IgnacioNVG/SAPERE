@@ -1,10 +1,52 @@
 ---
 import '../styles/index.css';
 import Brand from '../components/Brand.astro';
+import {loadHome} from '../lib/public-site';
 interface Props { title: string; description?: string }
 const { title, description = 'SAPERE Consultora: salud, aprendizaje y acción con enfoque participativo.' } = Astro.props;
 const path = Astro.url.pathname;
+const publicContent=await loadHome(Astro.locals.db);
+const user=Astro.locals.user;const campusHref=user?(['admin','content_editor'].includes(user.role)?'/admin':'/aula'):'/login';const campusLabel=user?'Volver al campus':'Ingresar al campus';
 ---
-<!doctype html><html lang="es"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width"/><meta name="description" content={description}/><link rel="icon" type="image/svg+xml" href="/favicon.svg"/><meta name="theme-color" content="#8fa382"/><title>{title}</title></head>
-<body><header class="public-header"><Brand/><nav class="desktop-nav" aria-label="Navegación principal"><a class:list={{active:path==='/'}} href="/">Inicio</a><a href="/#consultoria">Qué hacemos</a><a class:list={{active:path.startsWith('/cursos')}} href="/cursos">Catálogo de cursos</a><a href="/#nosotros">Nuestra mirada</a></nav><a href="/login" class="button button-small">Ingresar al campus</a></header><main><slot/></main>
-<footer class="site-footer"><div><Brand light/><p>Conocimiento que se comparte.<br/>Acciones que transforman.</p></div><div><strong>Explorar</strong><a href="/#consultoria">Consultoría</a><a href="/cursos">Capacitaciones</a><a href="/login">Campus virtual</a></div><div><strong>Contacto</strong><a href="mailto:hola@sapere.cl">hola@sapere.cl</a><span>Santiago · Chile</span></div><small>© {new Date().getFullYear()} SAPERE Consultora</small></footer></body></html>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width"/>
+    <meta name="description" content={description}/>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+    <meta name="theme-color" content="#8fa382"/>
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <header class="public-header">
+      <Brand/>
+      <button class="public-menu" type="button" aria-label="Abrir navegación" aria-expanded="false" aria-controls="public-navigation">☰</button>
+      <nav id="public-navigation" class="desktop-nav" aria-label="Navegación principal">
+        <a class:list={{active:path==='/'}} href="/">Inicio</a>
+        <a href="/#consultoria">Qué hacemos</a>
+        <a class:list={{active:path.startsWith('/cursos')}} href="/cursos">Catálogo de cursos</a>
+        <a href="/#nosotros">Nuestra mirada</a>
+        <a href="/#nosotras">Nosotras</a>
+      </nav>
+      <a href={campusHref} class="button button-small">{campusLabel}</a>
+    </header>
+    <main id="contenido"><slot/></main>
+    <footer class="site-footer">
+      <div><Brand light/><p>{publicContent.footerTagline}</p></div>
+      <div><strong>Explorar</strong><a href="/#consultoria">Consultoría</a><a href="/cursos">Capacitaciones</a><a href={campusHref}>Campus virtual</a></div>
+      <div><strong>Contacto</strong><a href={`mailto:${publicContent.contactEmail}`}>{publicContent.contactEmail}</a><a href="/privacidad">Privacidad y datos</a><span>{publicContent.footerLocation}</span></div>
+      <small>© {new Date().getFullYear()} SAPERE Consultora</small>
+    </footer>
+    <script>
+      const button=document.querySelector<HTMLButtonElement>('.public-menu');
+      const nav=document.querySelector<HTMLElement>('#public-navigation');
+      button?.addEventListener('click',()=>{
+        const open=nav?.classList.toggle('open')??false;
+        button.setAttribute('aria-expanded',String(open));
+        button.setAttribute('aria-label',open?'Cerrar navegación':'Abrir navegación');
+      });
+    </script>
+  </body>
+</html>

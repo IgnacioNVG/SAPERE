@@ -1,0 +1,150 @@
+---
+interface Props {
+  id: string;
+  name?: string;
+  title: string;
+  help: string;
+  accept?: string;
+  required?: boolean;
+  compact?: boolean;
+  actionLabel?: string;
+  previewTarget?: string;
+}
+
+const {
+  id,
+  name = 'file',
+  title,
+  help,
+  accept,
+  required = false,
+  compact = false,
+  actionLabel = 'Elegir archivo',
+  previewTarget
+} = Astro.props;
+const statusId = `${id}-status`;
+---
+
+<label class:list={['file-drop', {compact}]} for={id} data-file-drop data-preview-target={previewTarget} tabindex="0">
+  <span class="file-drop-icon" aria-hidden="true">⇧</span>
+  <span class="file-drop-copy">
+    <b>{title}</b>
+    <small>{help}</small>
+    <em id={statusId} data-file-drop-status aria-live="polite">Ningún archivo seleccionado</em>
+  </span>
+  <span class="file-drop-action">{actionLabel}</span>
+  <input
+    class="file-drop-input"
+    data-file-drop-input
+    id={id}
+    name={name}
+    type="file"
+    accept={accept}
+    required={required}
+    aria-describedby={statusId}
+  />
+</label>
+
+<script>
+  const formatSize = (bytes: number) => {
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  };
+
+  const accepts = (file: File, value: string) => {
+    if (!value) return true;
+    return value.split(',').map(item => item.trim().toLowerCase()).some(rule => {
+      if (rule.startsWith('.')) return file.name.toLowerCase().endsWith(rule);
+      if (rule.endsWith('/*')) return file.type.toLowerCase().startsWith(rule.slice(0, -1));
+      return file.type.toLowerCase() === rule;
+    });
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-file-drop]').forEach(zone => {
+    if (zone.dataset.fileDropReady) return;
+    zone.dataset.fileDropReady = 'true';
+    const input = zone.querySelector<HTMLInputElement>('[data-file-drop-input]');
+    const status = zone.querySelector<HTMLElement>('[data-file-drop-status]');
+    if (!input || !status) return;
+    const preview = zone.dataset.previewTarget ? document.querySelector<HTMLElement>(zone.dataset.previewTarget) : null;
+    let previewUrl = '';
+
+    const showPreview = (file: File) => {
+      if (!preview || !file.type.startsWith('image/')) return;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(file);
+      const image = document.createElement('img');
+      image.src = previewUrl;
+      image.alt = 'Previsualización de la fotografía seleccionada';
+      preview.replaceChildren(image);
+      preview.classList.add('has-preview');
+    };
+
+    const showSelection = () => {
+      const file = input.files?.[0];
+      if (file && !accepts(file, input.accept)) {
+        input.value = '';
+        zone.classList.remove('has-file');
+        zone.classList.add('has-error');
+        status.textContent = 'Este tipo de archivo no está permitido.';
+        return;
+      }
+      zone.classList.toggle('has-file', Boolean(file));
+      zone.classList.remove('has-error');
+      status.textContent = file ? `${file.name} · ${formatSize(file.size)}` : 'Ningún archivo seleccionado';
+      if (file) showPreview(file);
+    };
+
+    zone.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        input.click();
+      }
+    });
+    input.addEventListener('change', showSelection);
+    ['dragenter', 'dragover'].forEach(type => zone.addEventListener(type, event => {
+      event.preventDefault();
+      zone.classList.add('is-dragging');
+    }));
+    ['dragleave', 'dragend'].forEach(type => zone.addEventListener(type, () => zone.classList.remove('is-dragging')));
+    zone.addEventListener('drop', event => {
+      event.preventDefault();
+      zone.classList.remove('is-dragging');
+      const file = event.dataTransfer?.files?.[0];
+      if (!file) return;
+      if (!accepts(file, input.accept)) {
+        zone.classList.add('has-error');
+        status.textContent = 'Este tipo de archivo no está permitido.';
+        return;
+      }
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+    zone.closest('form')?.addEventListener('submit', () => {
+      if (input.files?.length) status.textContent = `Subiendo ${input.files[0].name}…`;
+    });
+    window.addEventListener('pagehide', () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, {once: true});
+  });
+</script>
+
+<style>
+  .file-drop{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.9rem;width:100%;border:2px dashed #c8c1b7;border-radius:17px;padding:1rem;background:#faf8f4;cursor:pointer;transition:border-color .18s,background .18s,transform .18s;outline:none}
+  .file-drop:hover,.file-drop:focus-visible,.file-drop.is-dragging{border-color:#74816d;background:#edf2e9}
+  .file-drop.is-dragging{transform:translateY(-2px)}
+  .file-drop.has-file{border-style:solid;border-color:#8da084;background:#f3f7f0}
+  .file-drop.has-error{border-color:#b96f5e;background:#f8ebe7}
+  .file-drop-icon{width:40px;height:40px;border-radius:12px;background:#e6ece2;color:#596655;display:grid;place-items:center;font-size:1.05rem;font-weight:900}
+  .file-drop-copy{display:flex;flex-direction:column;min-width:0}
+  .file-drop-copy b{font-size:.66rem;color:var(--ink)}
+  .file-drop-copy small{font-size:.54rem;line-height:1.45;color:var(--muted);margin-top:.14rem}
+  .file-drop-copy em{font-size:.53rem;line-height:1.35;color:#5d6e57;font-style:normal;font-weight:800;margin-top:.35rem;overflow-wrap:anywhere}
+  .file-drop.has-error .file-drop-copy em{color:#925343}
+  .file-drop-action{white-space:nowrap;border:1px solid rgba(74,70,67,.13);background:white;border-radius:99px;padding:.55rem .72rem;font-size:.55rem;font-weight:850;color:var(--ink)}
+  .file-drop-input{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden!important;pointer-events:none!important}
+  .file-drop.compact{grid-template-columns:auto minmax(0,1fr);padding:.75rem}
+  .file-drop.compact .file-drop-icon{width:34px;height:34px}
+  .file-drop.compact .file-drop-action{grid-column:1/-1;text-align:center;padding:.45rem}
+  @media(max-width:520px){.file-drop{grid-template-columns:auto minmax(0,1fr)}.file-drop-action{grid-column:1/-1;text-align:center}}
+</style>

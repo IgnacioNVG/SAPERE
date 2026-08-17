@@ -1,0 +1,36 @@
+---
+import {toDateTimeInput} from '../lib/calendar';
+interface Props{
+  event?:Record<string,any>;
+  targets?:Array<{target_type:string;target_id:string}>;
+  courses:Array<any>;
+  users?:Array<any>;
+  groups?:Array<any>;
+  isAdmin:boolean;
+  returnTo?:string;
+}
+const{event=null,targets=[],courses,users=[],groups=[],isAdmin,returnTo='/admin/calendario'}=Astro.props;
+const selected=new Set(targets.map(target=>`${target.target_type}:${target.target_id}`));
+const editing=Boolean(event);const has=(value:string)=>selected.has(value);
+const future=new Date(Date.now()+60*60*1000);const later=new Date(future.getTime()+60*60*1000);const local=(date:Date)=>new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+---
+<form class="panel calendar-form" method="post" action="/api/admin/calendar">
+  <input type="hidden" name="action" value={editing?'update':'create'}/><input type="hidden" name="eventId" value={event?.id??''}/><input type="hidden" name="_return" value={returnTo}/>
+  <div class="form-heading"><span class="eyebrow">{editing?'Editar evento':'Nuevo evento'}</span><h2>{editing?'Actualiza la programación':'Agrega una actividad al calendario'}</h2><p>Los destinatarios se incorporan como menciones y verán el evento en su calendario.</p></div>
+  <label>Título<input name="title" maxlength="180" required value={event?.title??''}/></label>
+  <label>Descripción<textarea name="description" rows="4" maxlength="4000">{event?.description??''}</textarea></label>
+  <div class="three"><label>Tipo<select name="kind"><option value="meeting" selected={event?.kind==='meeting'}>Reunión</option><option value="activity" selected={event?.kind==='activity'}>Actividad</option><option value="deadline" selected={event?.kind==='deadline'}>Fecha límite</option><option value="reminder" selected={event?.kind==='reminder'}>Recordatorio</option><option value="milestone" selected={event?.kind==='milestone'}>Hito</option></select></label><label>Inicio<input type="datetime-local" name="startsAt" required value={event?.starts_at?toDateTimeInput(event.starts_at):local(future)}/></label><label>Término<input type="datetime-local" name="endsAt" required value={event?.ends_at?toDateTimeInput(event.ends_at):local(later)}/></label></div>
+  <div class="three"><label>Zona horaria<select name="timezone"><option value="America/Santiago" selected={!event?.timezone||event?.timezone==='America/Santiago'}>Chile continental</option><option value="America/Buenos_Aires" selected={event?.timezone==='America/Buenos_Aires'}>Buenos Aires</option><option value="UTC" selected={event?.timezone==='UTC'}>UTC</option></select></label><label>Color<select name="color"><option value="sage" selected={!event?.color||event?.color==='sage'}>Verde</option><option value="purple" selected={event?.color==='purple'}>Morado</option><option value="terracotta" selected={event?.color==='terracotta'}>Terracota</option><option value="ink" selected={event?.color==='ink'}>Grafito</option></select></label><label>Curso relacionado<select name="contextCourse"><option value="">Sin curso relacionado</option>{courses.map(course=><option value={course.slug} selected={event?.context_course_slug===course.slug}>{course.title}</option>)}</select></label></div>
+  <div class="two"><label>Lugar o referencia<input name="location" maxlength="240" value={event?.location??''}/></label><label>Enlace de reunión<input name="meetingUrl" type="url" maxlength="600" value={event?.meeting_url??''}/></label></div>
+  <div class="toggles"><label><input type="checkbox" name="allDay" checked={Boolean(event?.all_day)}/> Mostrar como evento de todo el día</label><label><input type="checkbox" name="rsvp" checked={Boolean(event?.rsvp_enabled)}/> Solicitar confirmación de asistencia</label></div>
+  <fieldset class="audiences"><legend>Destinatarios <span>@</span></legend><p>Puedes combinar personas, cursos, roles y grupos. Solo verás eventos propios o dirigidos a ti.</p>
+    <div class="audience-section"><b>Alcance general</b><div class="chips"><label><input type="checkbox" name="targets" value="all:*" checked={has('all:*')}/><span>@todos</span></label><label><input type="checkbox" name="targets" value="role:student" checked={has('role:student')}/><span>@rol:estudiantes</span></label><label><input type="checkbox" name="targets" value="role:content_editor" checked={has('role:content_editor')}/><span>@rol:editoras</span></label><label><input type="checkbox" name="targets" value="role:admin" checked={has('role:admin')}/><span>@rol:administración</span></label></div></div>
+    <div class="audience-section"><b>Cursos</b><div class="chips">{courses.map(course=><label><input type="checkbox" name="targets" value={`course:${course.slug}`} checked={has(`course:${course.slug}`)}/><span>@curso:{course.short_title}</span></label>)}</div></div>
+    {groups.length>0&&<div class="audience-section"><b>Grupos personalizados</b><div class="chips">{groups.map(group=><label><input type="checkbox" name="targets" value={`group:${group.id}`} checked={has(`group:${group.id}`)}/><span>@grupo:{group.name}</span></label>)}</div></div>}
+    {users.length>0&&<div class="audience-section"><b>Personas</b><div class="chips people">{users.map(person=><label><input type="checkbox" name="targets" value={`user:${person.id}`} checked={has(`user:${person.id}`)}/><span>@{person.name}<small>{person.email}</small></span></label>)}</div></div>}
+  </fieldset>
+  <button class="button button-sage">{editing?'Guardar cambios':'Crear evento'}</button>
+</form>
+<style>
+.calendar-form{display:grid;gap:1rem}.form-heading h2{margin:.3rem 0}.form-heading p,.audiences>p{font-size:.65rem;color:var(--muted);margin:.2rem 0}.calendar-form>label,.calendar-form .three>label,.calendar-form .two>label{display:grid;gap:.32rem;font-size:.62rem;font-weight:800}.calendar-form input:not([type=checkbox]),.calendar-form select,.calendar-form textarea{width:100%;border:1px solid rgba(74,70,67,.14);border-radius:10px;padding:.72rem;background:white}.two,.three{display:grid;gap:.75rem}.two{grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.toggles{display:flex;flex-wrap:wrap;gap:1rem}.toggles label{font-size:.62rem;display:flex;align-items:center;gap:.4rem}.audiences{border:1px solid rgba(74,70,67,.12);border-radius:14px;padding:1rem}.audiences legend{font-size:.72rem;font-weight:850;padding:0 .4rem}.audiences legend span{color:var(--terra)}.audience-section{display:grid;gap:.45rem;margin-top:.9rem}.audience-section>b{font-size:.62rem}.chips{display:flex;flex-wrap:wrap;gap:.45rem}.chips label{cursor:pointer}.chips input{position:absolute;opacity:0;pointer-events:none}.chips span{display:flex;flex-direction:column;border:1px solid rgba(74,70,67,.12);border-radius:999px;padding:.48rem .68rem;background:#f7f5f0;font-size:.58rem}.chips input:checked+span{background:#e3eadf;border-color:#91a486;color:#51604c}.chips small{font-size:.48rem;color:var(--muted)}.people span{border-radius:10px}@media(max-width:760px){.two,.three{grid-template-columns:1fr}}
+</style>

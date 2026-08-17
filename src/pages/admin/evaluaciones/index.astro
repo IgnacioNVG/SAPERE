@@ -1,0 +1,17 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+const rows=Astro.locals.db?await Astro.locals.db.prepare(`SELECT l.id,l.title,c.title course_title,c.slug,
+  ec.kind,ec.passing_score,ec.max_attempts,COUNT(DISTINCT q.id) questions,COUNT(DISTINCT a.id) attempts
+  FROM lessons l JOIN courses c ON c.slug=l.course_slug
+  LEFT JOIN evaluation_configs ec ON ec.lesson_id=l.id LEFT JOIN evaluation_questions q ON q.lesson_id=l.id
+  LEFT JOIN evaluation_attempts a ON a.lesson_id=l.id
+  WHERE l.type='evaluacion' AND l.status!='archived' AND c.status!='archived'
+  GROUP BY l.id ORDER BY c.title,l.sort_order`).all<any>():{results:[]};
+const labels:any={pretest:'Pre-test',control:'Control',posttest:'Post-test',final:'Evaluación final'};
+---
+<AdminLayout title="Evaluaciones" active="evaluaciones">
+  <header class="page-header"><div><span class="eyebrow">Instrumentos y resultados</span><h1>Evaluaciones</h1><p>Configura pre-test, post-test, controles y evaluaciones finales sin programar.</p></div></header>
+  <div class="summary"><article class="panel"><b>{rows.results.length}</b><span>evaluaciones</span></article><article class="panel"><b>{rows.results.reduce((n:number,row:any)=>n+Number(row.questions),0)}</b><span>preguntas</span></article><article class="panel"><b>{rows.results.reduce((n:number,row:any)=>n+Number(row.attempts),0)}</b><span>intentos registrados</span></article></div>
+  <section class="panel list"><header><b>Evaluaciones de los cursos</b><span>Selecciona una para editarla</span></header>{rows.results.length?rows.results.map((row:any)=><a href={`/admin/evaluaciones/${row.id}`}><span class:list={['state',{ready:row.questions>0}]}>{row.questions>0?'✓':'!'}</span><div><b>{row.title}</b><small>{row.course_title}</small></div><em>{labels[row.kind]??'Sin configurar'}</em><span>{row.questions} preguntas · {row.attempts} intentos</span><strong>→</strong></a>):<div class="empty">Agrega lecciones de tipo “Evaluación” dentro de tus cursos para configurarlas aquí.</div>}</section>
+</AdminLayout>
+<style>.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1rem}.summary article{display:flex;align-items:baseline;gap:.5rem}.summary b{font-size:1.7rem;color:var(--sage)}.summary span{font-size:.65rem;color:var(--muted)}.list{padding:0;overflow:hidden}.list>header{padding:1rem 1.2rem;display:flex;justify-content:space-between}.list>header span{font-size:.6rem;color:var(--muted)}.list>a{display:grid;grid-template-columns:34px minmax(220px,1fr) 120px 160px 20px;gap:.8rem;align-items:center;padding:.9rem 1.2rem;border-top:1px solid rgba(74,70,67,.07);text-decoration:none}.state{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#f4e6df;color:#9b654e}.state.ready{background:#e6eee2;color:#596555}.list a>div{display:flex;flex-direction:column}.list a b{font-size:.7rem}.list a small,.list a>span,.list em{font-size:.56rem;color:var(--muted);font-style:normal}.empty{padding:2rem;color:var(--muted);font-size:.7rem}@media(max-width:750px){.summary{grid-template-columns:1fr}.list>a{grid-template-columns:34px 1fr 20px}.list a>em,.list a>span:not(.state){display:none}}</style>

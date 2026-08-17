@@ -1,0 +1,12 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import ProfileEditor from '../../components/ProfileEditor.astro';
+import {getDb} from '../../lib/content-db';
+import {loadUserProfile} from '../../lib/campus-db';
+
+const profile=Astro.locals.user?await loadUserProfile(getDb(Astro.locals),Astro.locals.user.id):undefined;
+if(!profile)return new Response('Perfil no encontrado',{status:404});
+const saved=Astro.url.searchParams.has('saved');
+---
+
+<AdminLayout title="Mi perfil" active="perfil"><ProfileEditor profile={profile} saved={saved} returnTo="/admin/perfil"/></AdminLayout>

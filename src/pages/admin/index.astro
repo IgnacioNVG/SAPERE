@@ -1,5 +1,115 @@
 ---
-import AdminLayout from '../../layouts/AdminLayout.astro';import {loadCourses,getDb} from '../../lib/content-db';const courses=await loadCourses(getDb(Astro.locals),Astro.locals.user?.id);
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import {loadAdminCourses,getDb} from '../../lib/content-db';
+import {loadAdminStats} from '../../lib/campus-db';
+import {formatCalendarDate,loadCalendarEntries} from '../../lib/calendar';
+
+const db=getDb(Astro.locals);
+const user=Astro.locals.user!;
+const isAdmin=user.role==='admin';
+const firstName=user.name.split(' ')[0]||'Equipo';
+const welcome=Astro.url.searchParams.has('welcome');
+
+const chileWall=(date:Date)=>{
+  const parts=new Intl.DateTimeFormat('en-CA',{
+    timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+  }).formatToParts(date).reduce<Record<string,string>>((all,part)=>{
+    if(part.type!=='literal')all[part.type]=part.value;
+    return all;
+  },{});
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+};
+
+const now=new Date();
+const nowWall=chileWall(now);
+const agendaEnd=chileWall(new Date(now.getTime()+1000*60*60*24*120));
+const emptyResult={results:[]} as D1Result<any>;
+
+const [courses,stats,ownPublicProfile,calendarEvents,sessionResult,pendingReviewRow]=await Promise.all([
+  loadAdminCourses(db,user.id),
+  loadAdminStats(db),
+  db?db.prepare('SELECT slug,display_name FROM public_team_members WHERE user_id=?').bind(user.id).first<{slug:string;display_name:string}>():null,
+  db?loadCalendarEntries(db,user,nowWall.slice(0,16),agendaEnd.slice(0,16),true):[],
+  db?db.prepare(`SELECT cs.id,cs.title,cs.starts_at,cs.ends_at,cs.status,cs.modality,c.short_title
+    FROM course_sessions cs JOIN courses c ON c.slug=cs.course_slug
+    WHERE cs.status='scheduled' ORDER BY cs.starts_at`).all<any>():emptyResult,
+  db?db.prepare("SELECT COUNT(*) value FROM evaluation_attempts WHERE status='pending_review'").first<{value:number}>():null
+]);
+
+const scheduledSessions=sessionResult.results;
+const sessionsToClose=scheduledSessions.filter((session:any)=>session.ends_at<nowWall);
+const upcomingSessions=scheduledSessions.filter((session:any)=>session.ends_at>=nowWall);
+const upcomingEvents=calendarEvents.filter(event=>event.status==='scheduled'&&event.endsAt>=nowWall);
+const agenda=[
+  ...upcomingEvents.map(event=>({
+    id:`event-${event.id}`,type:'Evento',title:event.title,startsAt:event.startsAt,
+    detail:event.audienceLabel||event.courseLabel||'Calendario compartido',href:'/admin/calendario',color:event.color
+  })),
+  ...upcomingSessions.map((session:any)=>({
+    id:`session-${session.id}`,type:'Sesión',title:session.title,startsAt:session.starts_at,
+    detail:session.short_title||'Actividad de curso',href:`/admin/sesiones/${session.id}`,color:'purple'
+  }))
+].sort((a,b)=>a.startsAt.localeCompare(b.startsAt)).slice(0,6);
+
+const draftCourses=courses.filter(course=>course.status==='draft').length;
+const pendingReviews=Number(pendingReviewRow?.value??0);
+const workItems=[
+  {value:sessionsToClose.length,label:'sesiones por cerrar',href:'/admin/sesiones',urgent:sessionsToClose.length>0},
+  {value:pendingReviews,label:'evaluaciones por revisar',href:'/admin/evaluaciones',urgent:pendingReviews>0},
+  {value:draftCourses,label:'cursos en borrador',href:'/admin/cursos',urgent:false}
+];
 ---
-<AdminLayout title="Resumen"><div class="admin-welcome"><div><span class="eyebrow">Domingo, 16 de agosto</span><h1>Hola, María</h1><p>Este es el estado actual del campus y sus contenidos.</p></div><a class="button button-sage" href="/admin/cursos/nuevo">＋ Crear un curso</a></div><div class="stats"><article><span>▤</span><div><b>{courses.length}</b><small>cursos publicados</small></div></article><article><span>○</span><div><b>734</b><small>estudiantes activos</small></div></article><article><span>✓</span><div><b>68%</b><small>avance promedio</small></div></article><article><span>□</span><div><b>46</b><small>recursos almacenados</small></div></article></div><div class="admin-grid"><section class="panel"><div class="section-top"><div><span class="eyebrow">Actividad editorial</span><h2>Cursos recientes</h2></div><a href="/admin/cursos">Gestionar todos →</a></div><div class="recent">{courses.map((course,i)=><a href={`/admin/cursos/${course.slug}`}><div class={`dot ${course.accent}`}>{i+1}</div><span><b>{course.title}</b><small>{course.modules.length} módulos · Actualizado hace {i+1} días</small></span><em>Publicado</em><strong>→</strong></a>)}</div></section><aside class="panel"><span class="eyebrow">Antes de publicar</span><h2>Flujo recomendado</h2><ol><li><span>1</span><div><b>Edita en borrador</b><small>Los alumnos no ven los cambios.</small></div></li><li><span>2</span><div><b>Revisa la vista previa</b><small>Comprueba curso y lecciones.</small></div></li><li><span>3</span><div><b>Publica una versión</b><small>El cambio queda registrado.</small></div></li></ol></aside></div></AdminLayout>
-<style>.admin-welcome{display:flex;justify-content:space-between;align-items:end;margin-bottom:1.5rem}.admin-welcome h1{font-size:2rem;margin:.3rem 0}.admin-welcome p{color:var(--muted);font-size:.8rem;margin:0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}.stats article{background:white;border-radius:17px;padding:1.1rem;display:flex;align-items:center;gap:.8rem;border:1px solid rgba(74,70,67,.06)}.stats article>span{width:38px;height:38px;border-radius:11px;background:#eef1e9;display:grid;place-items:center;color:#596555}.stats article div{display:flex;flex-direction:column}.stats b{font-size:1.3rem}.stats small{font-size:.58rem;color:var(--muted)}.admin-grid{display:grid;grid-template-columns:1fr 310px;gap:1rem;margin-top:1rem}.section-top{display:flex;justify-content:space-between;align-items:end}.section-top h2{font-size:1.2rem;margin:.3rem 0}.section-top a{font-size:.62rem;font-weight:800}.recent{display:grid;margin-top:1rem}.recent>a{display:flex;align-items:center;gap:.8rem;padding:.8rem 0;border-top:1px solid rgba(74,70,67,.07);text-decoration:none}.dot{width:35px;height:35px;border-radius:10px;background:#dfe6da;display:grid;place-items:center;font-size:.65rem;font-weight:850}.dot.purple{background:#e9e2e9}.dot.terracotta{background:#f1dfd7}.recent a>span{display:flex;flex:1;flex-direction:column}.recent a b{font-size:.7rem}.recent a small{font-size:.56rem;color:var(--muted);margin-top:.2rem}.recent em{font-size:.55rem;background:#e7eee2;color:#596555;border-radius:99px;padding:.3rem .5rem;font-style:normal}.recent a>strong{font-size:.8rem}aside h2{font-size:1.2rem}aside ol{list-style:none;padding:0;display:grid;gap:1rem}aside li{display:flex;gap:.7rem}aside li>span{width:27px;height:27px;border-radius:50%;background:#eee8df;display:grid;place-items:center;font-size:.6rem;font-weight:850}aside li div{display:flex;flex-direction:column}aside li b{font-size:.68rem}aside li small{font-size:.56rem;color:var(--muted);margin-top:.15rem}@media(max-width:1000px){.stats{grid-template-columns:1fr 1fr}.admin-grid{grid-template-columns:1fr}}@media(max-width:600px){.admin-welcome{align-items:flex-start;flex-direction:column;gap:1rem}.stats{grid-template-columns:1fr}}</style>
+
+<AdminLayout title="Espacio de trabajo">
+  {welcome&&<div class="welcome-note"><img src="/favicon.svg" alt=""/><div><b>Tu contraseña quedó creada correctamente.</b><p>Ya puedes trabajar en los contenidos autorizados. Tu acceso es personal y no debes compartirlo.</p></div></div>}
+
+  <div class="admin-welcome">
+    <div><span class="eyebrow">Organización SAPERE</span><h1>Hola, {firstName}</h1><p>{isAdmin?'Administra el sitio, el campus y la coordinación del equipo desde un solo lugar.':'Organiza cursos, actividades y trabajo docente desde un solo lugar.'}</p></div>
+    <div class="welcome-actions"><a class="button button-secondary" href="/admin/calendario">＋ Agendar evento</a><a class="button button-sage" href="/admin/cursos/nuevo">＋ Crear un curso</a></div>
+  </div>
+
+  <section class="workspace-grid" aria-label="Coordinación de la consultora">
+    <div class="panel agenda-panel">
+      <div class="section-top"><div><span class="eyebrow">Coordinación del equipo</span><h2>Próxima agenda</h2></div><a href="/admin/calendario">Abrir calendario →</a></div>
+      {agenda.length?<div class="agenda-list">{agenda.map(item=><a href={item.href}>
+        <span class={`agenda-icon ${item.color}`}>{item.type==='Sesión'?'◷':'◫'}</span>
+        <span><small>{item.type} · {formatCalendarDate(item.startsAt)}</small><b>{item.title}</b><em>{item.detail}</em></span><strong>→</strong>
+      </a>)}</div>:<div class="empty-agenda"><span>◫</span><div><b>La agenda está despejada</b><p>No hay eventos ni sesiones programadas para los próximos meses.</p></div><a href="/admin/calendario">Crear el primero →</a></div>}
+    </div>
+
+    <aside class="panel work-panel">
+      <span class="eyebrow">Por atender</span><h2>Pendientes de trabajo</h2>
+      <div class="work-list">{workItems.map(item=><a class:list={{urgent:item.urgent}} href={item.href}><b>{item.value}</b><span>{item.label}</span><strong>→</strong></a>)}</div>
+      <div class="quick-links"><b>Acciones rápidas</b><a href="/admin/sesiones?nueva=1">Programar una sesión</a><a href="/admin/biblioteca">Subir un recurso</a><a href="/admin/evaluaciones">Revisar evaluaciones</a></div>
+    </aside>
+  </section>
+
+  <div class="stats-heading"><div><span class="eyebrow">Datos reales del campus</span><h2>Estado de la formación</h2></div><small>Estos indicadores corresponden al conjunto de estudiantes y cursos, no a tu recorrido personal.</small></div>
+  <div class="stats">
+    <article><span>▤</span><div><b>{stats.publishedCourses}</b><small>cursos publicados</small></div></article>
+    <article><span>○</span><div><b>{stats.activeStudents}</b><small>estudiantes activos</small></div></article>
+    <article><span>✓</span><div><b>{stats.averageProgress}%</b><small>avance promedio total</small></div></article>
+    <article><span>□</span><div><b>{stats.storedResources}</b><small>recursos almacenados</small></div></article>
+  </div>
+
+  {(isAdmin||ownPublicProfile)&&<section class="public-edit"><img src="/favicon.svg" alt=""/><div><span class="eyebrow">Página pública · Nosotras</span><h2>{isAdmin?'Editar la portada y las fichas de Nosotras':`Editar mi ficha de ${ownPublicProfile?.display_name}`}</h2><p>{isAdmin?'En “Sitio público” puedes cambiar los textos de inicio. Al final encontrarás las fichas de Yamileth y Daniela; entra en “Editar” para cambiar sus fotos, biografías y enlaces.':'Aquí puedes cambiar tu foto, presentación, especialidades, LinkedIn y datos profesionales que aparecen en la página de inicio.'}</p></div><a class="button button-secondary" href={isAdmin?'/admin/sitio#fichas-nosotras':`/admin/sitio/equipo/${ownPublicProfile?.slug}`}>{isAdmin?'Ir a Sitio público y Nosotras':'Editar mi ficha pública'} →</a></section>}
+
+  <section class="panel courses-panel">
+    <div class="section-top"><div><span class="eyebrow">Actividad editorial</span><h2>Cursos recientes</h2></div><a href="/admin/cursos">Gestionar todos →</a></div>
+    <div class="recent">{courses.slice(0,6).map((course,i)=><a href={`/admin/cursos/${course.slug}`}><div class={`dot ${course.accent}`}>{i+1}</div><span><b>{course.title}</b><small>{course.modules.length} módulos · Actualizado {new Intl.DateTimeFormat('es-CL',{dateStyle:'medium'}).format(new Date(course.updatedAt))}</small></span><em>{course.status==='published'?'Publicado':'Borrador'}</em><strong>→</strong></a>)}</div>
+  </section>
+</AdminLayout>
+
+<style>
+  .welcome-note{display:flex;align-items:center;gap:.8rem;background:#e8eee3;border-radius:16px;padding:1rem;margin-bottom:1.2rem}.welcome-note img{width:38px;height:38px}.welcome-note div{display:flex;flex-direction:column}.welcome-note b{font-size:.72rem}.welcome-note p{font-size:.62rem;color:var(--muted);margin:.2rem 0}
+  .admin-welcome{display:flex;justify-content:space-between;align-items:end;margin-bottom:1.2rem}.admin-welcome h1{font-size:2rem;margin:.3rem 0}.admin-welcome p{color:var(--muted);font-size:.8rem;margin:0}.welcome-actions{display:flex;gap:.55rem;flex-wrap:wrap}
+  .workspace-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,.7fr);gap:1rem;margin-bottom:1.5rem}.section-top{display:flex;justify-content:space-between;align-items:end;gap:1rem}.section-top h2,.work-panel h2,.stats-heading h2{font-size:1.15rem;margin:.25rem 0}.section-top a{font-size:.6rem;font-weight:850;white-space:nowrap}
+  .agenda-list{display:grid;margin-top:.65rem}.agenda-list>a{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:.7rem;align-items:center;padding:.72rem 0;border-top:1px solid rgba(74,70,67,.07);text-decoration:none}.agenda-icon{width:36px;height:36px;border-radius:11px;background:#e4ebe0;display:grid;place-items:center}.agenda-icon.purple{background:#eae3ed}.agenda-icon.terracotta{background:#f1dfd7}.agenda-icon.ink{background:#e4e4e1}.agenda-list>a>span:nth-child(2){display:flex;flex-direction:column;min-width:0}.agenda-list small{font-size:.49rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.agenda-list b{font-size:.65rem;margin:.1rem 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agenda-list em{font-size:.51rem;color:var(--muted);font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.agenda-list strong{font-size:.7rem}.empty-agenda{display:flex;align-items:center;gap:.7rem;background:#f4f1eb;border-radius:14px;padding:.85rem;margin-top:.8rem}.empty-agenda>span{width:34px;height:34px;background:#fff;border-radius:10px;display:grid;place-items:center}.empty-agenda>div{display:flex;flex:1;flex-direction:column}.empty-agenda b{font-size:.62rem}.empty-agenda p{font-size:.52rem;color:var(--muted);margin:.1rem 0}.empty-agenda a{font-size:.54rem;font-weight:850}
+  .work-list{display:grid;margin-top:.6rem}.work-list>a{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:.55rem;border-top:1px solid rgba(74,70,67,.07);padding:.65rem 0;text-decoration:none}.work-list>a>b{width:32px;height:32px;background:#eef1e9;border-radius:9px;display:grid;place-items:center;font-size:.7rem}.work-list>a.urgent>b{background:#f1dfd7;color:#955d48}.work-list span{font-size:.56rem}.work-list strong{font-size:.65rem}.quick-links{display:grid;gap:.4rem;background:#f4f1eb;border-radius:13px;padding:.75rem;margin-top:.55rem}.quick-links>b{font-size:.57rem}.quick-links>a{font-size:.53rem;font-weight:750;text-decoration:none}.quick-links>a:after{content:' →'}
+  .stats-heading{display:flex;justify-content:space-between;align-items:end;margin-bottom:.6rem}.stats-heading>small{max-width:440px;text-align:right;color:var(--muted);font-size:.54rem;line-height:1.5}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}.stats article{background:white;border-radius:17px;padding:1.1rem;display:flex;align-items:center;gap:.8rem;border:1px solid rgba(74,70,67,.06)}.stats article>span{width:38px;height:38px;border-radius:11px;background:#eef1e9;display:grid;place-items:center;color:#596555}.stats article div{display:flex;flex-direction:column}.stats b{font-size:1.3rem}.stats small{font-size:.58rem;color:var(--muted)}
+  .public-edit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1rem;margin-top:1rem;padding:1rem 1.15rem;background:#eee7df;border:1px solid rgba(74,70,67,.07);border-radius:18px}.public-edit>img{width:42px;height:56px}.public-edit h2{font-size:.9rem;margin:.2rem 0}.public-edit p{font-size:.61rem;color:var(--muted);line-height:1.55;margin:0;max-width:720px}.public-edit>a{white-space:nowrap}
+  .courses-panel{margin-top:1rem}.recent{display:grid;margin-top:.6rem}.recent>a{display:flex;align-items:center;gap:.8rem;padding:.8rem 0;border-top:1px solid rgba(74,70,67,.07);text-decoration:none}.dot{width:35px;height:35px;border-radius:10px;background:#dfe6da;display:grid;place-items:center;font-size:.65rem;font-weight:850}.dot.purple{background:#e9e2e9}.dot.terracotta{background:#f1dfd7}.recent a>span{display:flex;flex:1;flex-direction:column;min-width:0}.recent a b{font-size:.7rem}.recent a small{font-size:.56rem;color:var(--muted);margin-top:.2rem}.recent em{font-size:.55rem;background:#e7eee2;color:#596555;border-radius:99px;padding:.3rem .5rem;font-style:normal}.recent a>strong{font-size:.8rem}
+  @media(max-width:1000px){.workspace-grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.public-edit{grid-template-columns:auto 1fr}.public-edit>a{grid-column:1/-1;text-align:center}}
+  @media(max-width:650px){.admin-welcome,.stats-heading{align-items:flex-start;flex-direction:column;gap:.8rem}.welcome-actions{width:100%}.welcome-actions a{flex:1;text-align:center}.stats-heading>small{text-align:left}.stats{grid-template-columns:1fr}.public-edit{grid-template-columns:1fr}.public-edit>img{display:none}.agenda-list em{white-space:normal}.recent em{display:none}}
+</style>

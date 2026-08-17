@@ -1,9 +1,60 @@
 ---
 import '../styles/index.css';
 import Brand from '../components/Brand.astro';
-interface Props { title: string; active?: string; wide?: boolean }
-const { title, active = 'inicio', wide = false } = Astro.props;
-const links=[{id:'inicio',href:'/aula',icon:'⌂',label:'Inicio'},{id:'cursos',href:'/aula/cursos',icon:'▤',label:'Mis cursos'},{id:'actividades',href:'/aula/actividades',icon:'✓',label:'Actividades'},{id:'certificados',href:'/aula/certificados',icon:'◇',label:'Certificados'},{id:'perfil',href:'/aula/perfil',icon:'○',label:'Mi perfil'}];
+import {loadUserIdentity} from '../lib/campus-db';
+import {getDb} from '../lib/content-db';
+interface Props { title:string; active?:string; wide?:boolean }
+const {title,active='inicio',wide=false}=Astro.props;
+const links=[
+  {id:'inicio',href:'/aula',icon:'⌂',label:'Inicio'},
+  {id:'cursos',href:'/aula/cursos',icon:'▤',label:'Mis cursos'},
+  {id:'actividades',href:'/aula/actividades',icon:'✓',label:'Actividades'},
+  {id:'calendario',href:'/aula/calendario',icon:'◷',label:'Calendario'},
+  {id:'bitacora',href:'/aula/bitacora',icon:'✎',label:'Mi bitácora'},
+  {id:'certificados',href:'/aula/certificados',icon:'◇',label:'Certificados'},
+  {id:'soporte',href:'/aula/soporte',icon:'?',label:'Soporte'},
+  {id:'perfil',href:'/aula/perfil',icon:'○',label:'Mi perfil'}
+];
+const identity=await loadUserIdentity(getDb(Astro.locals),Astro.locals.user?.id);
+const name=identity?.name??Astro.locals.user?.name??'Usuario SAPERE';
+const initials=name.split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase();
+const roleLabel=identity?.role==='admin'?'Administradora':identity?.role==='content_editor'?'Editora de contenidos':'Estudiante';
+const avatar=identity?.avatar_asset_id?`/api/profile/avatar/${identity.avatar_asset_id}`:'';
+const preview=Astro.url.searchParams.get('preview')==='1'&&['admin','content_editor'].includes(identity?.role??'');
 ---
-<!doctype html><html lang="es"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width"/><meta name="description" content="Campus virtual SAPERE"/><link rel="icon" type="image/svg+xml" href="/favicon.svg"/><meta name="theme-color" content="#8fa382"/><title>{title} | Campus SAPERE</title></head><body class="app-shell"><aside class="app-sidebar"><Brand/><nav aria-label="Campus">{links.map(link=><a class:list={{active:active===link.id}} href={link.href}><span>{link.icon}</span>{link.label}</a>)}</nav><div class="sidebar-help"><b>¿Necesitas ayuda?</b><small>Estamos para acompañarte.</small><a href="mailto:soporte@sapere.cl">Contactar soporte →</a></div><a class="logout" href="/">↗ Cerrar sesión</a></aside><div class="app-main"><header class="app-topbar"><button class="menu-button" aria-label="Abrir menú">☰</button><div class="mobile-brand"><Brand compact/></div><div class="user-chip"><span>MC</span><div><b>María Contreras</b><small>Estudiante</small></div></div></header><main class:list={["app-content",{wide}]}><slot/></main></div><script>document.querySelector('.menu-button')?.addEventListener('click',()=>document.querySelector('.app-sidebar')?.classList.toggle('open'));</script></body></html>
-<script is:inline src="/app-session.js"></script>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8"/><meta name="viewport" content="width=device-width"/>
+    <meta name="description" content="Campus virtual SAPERE"/><link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+    <meta name="theme-color" content="#8fa382"/><title>{title} | Campus SAPERE</title>
+  </head>
+  <body class="app-shell">
+    <a class="skip-link" href="#app-content">Saltar al contenido</a>
+    <aside class="app-sidebar">
+      <Brand/>
+      <nav aria-label="Campus">{links.map(link=><a class:list={{active:active===link.id}} href={link.href}><span>{link.icon}</span>{link.label}</a>)}</nav>
+      <div class="sidebar-help"><b>¿Necesitas ayuda?</b><small>Estamos para acompañarte.</small><a href="/aula/soporte">Abrir solicitud →</a></div>
+      <a class="logout" href="/">↗ Cerrar sesión</a>
+    </aside>
+    <div class="app-main">
+      <header class="app-topbar">
+        <button class="menu-button" aria-label="Abrir menú" aria-expanded="false">☰</button>
+        <div class="mobile-brand"><Brand compact/></div>
+        {preview&&<div class="preview-mode"><span>Vista de estudiante</span><a href="/admin">Volver a administrar</a></div>}
+        <a class="user-chip" href="/aula/perfil" aria-label="Abrir mi perfil">
+          {avatar?<img src={avatar} alt="Foto de perfil"/>:<span>{initials}</span>}
+          <div><b>{name}</b><small>{roleLabel}</small></div>
+        </a>
+      </header>
+      <main id="app-content" class:list={["app-content",{wide}]}><slot/></main>
+    </div>
+    <script>
+      const menu=document.querySelector<HTMLButtonElement>('.menu-button');
+      const sidebar=document.querySelector<HTMLElement>('.app-sidebar');
+      menu?.addEventListener('click',()=>{const open=sidebar?.classList.toggle('open')??false;menu.setAttribute('aria-expanded',String(open))});
+    </script>
+    <script is:inline src="/app-session.js"></script>
+  </body>
+</html>
+<style>.user-chip{text-decoration:none}.user-chip>img{width:38px;height:38px;border-radius:50%;object-fit:cover}.preview-mode{margin-right:auto;display:flex;align-items:center;gap:.7rem;background:#efe9f0;border-radius:999px;padding:.45rem .8rem;font-size:.66rem}.preview-mode span{font-weight:850}.preview-mode a{font-weight:750;color:#756477}@media(max-width:600px){.preview-mode span{display:none}}</style>

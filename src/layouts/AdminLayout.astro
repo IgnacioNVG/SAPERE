@@ -1,8 +1,50 @@
 ---
-import '../styles/index.css';import Brand from '../components/Brand.astro';
-interface Props{title:string;active?:string}const{title,active='inicio'}=Astro.props;
-const links=[['inicio','/admin','⌂','Resumen'],['cursos','/admin/cursos','▤','Cursos'],['biblioteca','/admin/biblioteca','□','Biblioteca'],['personas','/admin/personas','○','Personas y permisos']];
+import '../styles/index.css';
+import Brand from '../components/Brand.astro';
+import {loadUserIdentity} from '../lib/campus-db';
+interface Props{title:string;active?:string}
+const{title,active='inicio'}=Astro.props;
+const user=Astro.locals.user;const isAdmin=user?.role==='admin';
+const identity=await loadUserIdentity(Astro.locals.db,user?.id);const avatar=identity?.avatar_asset_id?`/api/profile/avatar/${identity.avatar_asset_id}`:'';
+const initials=(user?.name??'SAPERE').split(' ').map(part=>part[0]).join('').slice(0,2).toUpperCase();
+const roleLabel=isAdmin?'Administración web':'Coordinación y docencia';const profileHref=isAdmin?'/admin/perfil':'/aula/perfil';
+const academicLinks=[
+  ['inicio','/admin','⌂','Resumen'],['cursos','/admin/cursos','▤','Cursos'],
+  ['evaluaciones','/admin/evaluaciones','✓','Evaluaciones'],['reglas','/admin/reglas','⇢','Reglas de avance'],['sesiones','/admin/sesiones','◷','Sesiones y asistencia'],
+  ['calendario','/admin/calendario','◫','Calendario'],['biblioteca','/admin/biblioteca','□','Biblioteca']
+];
+const links=isAdmin?[...academicLinks,
+  ['reportes','/admin/reportes','↗','Reportes'],['portabilidad','/admin/portabilidad','⇩','Portabilidad'],
+  ['perfil','/admin/perfil','○','Mi perfil'],['soporte','/admin/soporte','?','Soporte'],['sitio','/admin/sitio','◆','Sitio público'],
+  ['personas','/admin/personas','○','Personas y permisos'],['errores','/admin/errores','!','Registro de errores']
+]:academicLinks;
 ---
-<!doctype html><html lang="es"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width"/><link rel="icon" href="/favicon.svg"/><title>{title} | Administración SAPERE</title></head><body class="admin-shell"><aside class="admin-sidebar"><Brand/><div class="mode"><span>Modo administración</span><small>Contenido y usuarios</small></div><nav>{links.map(([id,href,icon,label])=><a class:list={{active:active===id}} href={href}><span>{icon}</span>{label}</a>)}</nav><div class="admin-user"><span>MC</span><div><b>María Contreras</b><small>Administradora</small></div></div><a class="student-link" href="/aula">← Volver al campus</a></aside><div class="admin-main"><header><div><span class="eyebrow">Panel editorial</span><b>{title}</b></div><div class="admin-actions"><button aria-label="Notificaciones">♢</button><a href="/" target="_blank">Ver sitio público ↗</a></div></header><main><slot/></main></div></body></html>
-<style>.admin-shell{min-height:100vh;background:#f5f3ee;display:flex}.admin-sidebar{width:255px;background:#4f514b;color:white;position:fixed;inset:0 auto 0 0;padding:1.4rem 1rem;display:flex;flex-direction:column}.admin-sidebar>.brand{margin:.2rem .5rem 1rem}.mode{background:rgba(255,255,255,.09);border-radius:13px;padding:.7rem .9rem;display:flex;flex-direction:column;margin-bottom:1.5rem}.mode span{font-size:.69rem;font-weight:850}.mode small{font-size:.56rem;opacity:.6;margin-top:.15rem}.admin-sidebar nav{display:grid;gap:.35rem}.admin-sidebar nav a{display:flex;align-items:center;gap:.8rem;text-decoration:none;padding:.75rem .9rem;border-radius:12px;font-size:.75rem;opacity:.76}.admin-sidebar nav a:hover,.admin-sidebar nav a.active{background:rgba(255,255,255,.11);opacity:1}.admin-sidebar nav a span{width:20px;text-align:center}.admin-user{margin-top:auto;border-top:1px solid rgba(255,255,255,.12);padding:1rem .5rem;display:flex;gap:.6rem;align-items:center}.admin-user>span{width:34px;height:34px;border-radius:50%;background:#d49b82;display:grid;place-items:center;font-size:.65rem;font-weight:850}.admin-user div{display:flex;flex-direction:column}.admin-user b{font-size:.66rem}.admin-user small{font-size:.55rem;opacity:.6}.student-link{font-size:.63rem;text-decoration:none;opacity:.65;margin:.3rem .5rem}.admin-main{margin-left:255px;flex:1;min-width:0}.admin-main>header{height:74px;background:#fff;border-bottom:1px solid rgba(74,70,67,.08);display:flex;align-items:center;justify-content:space-between;padding:0 2rem;position:sticky;top:0;z-index:10}.admin-main>header>div:first-child{display:flex;flex-direction:column}.admin-main>header b{font-size:.9rem;margin-top:.15rem}.admin-actions{display:flex;align-items:center;gap:.8rem}.admin-actions button{border:1px solid rgba(74,70,67,.12);background:white;border-radius:50%;width:34px;height:34px}.admin-actions a{font-size:.65rem;font-weight:800}.admin-main>main{padding:2rem;max-width:1280px;margin:auto}@media(max-width:800px){.admin-sidebar{width:72px;padding:1rem .55rem}.admin-sidebar .brand span,.mode,.admin-sidebar nav a:not(.active){font-size:0}.admin-sidebar nav a{justify-content:center}.admin-sidebar nav a span{font-size:1rem}.admin-user div,.student-link{display:none}.admin-main{margin-left:72px}.admin-main>main{padding:1rem}.admin-actions a{display:none}}</style>
-<script is:inline src="/admin-editor.js"></script>
+<!doctype html>
+<html lang="es">
+  <head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width"/><link rel="icon" href="/favicon.svg"/><title>{title} | Administración SAPERE</title></head>
+  <body class="admin-shell">
+    <a class="skip-link" href="#admin-content">Saltar al contenido</a>
+    <aside class="admin-sidebar">
+      <Brand light/>
+      <div class="mode"><span>Espacio de trabajo</span><small>{isAdmin?'Sitio, consultora y campus':'Consultora, cursos y agenda'}</small></div>
+      <nav aria-label="Administración">{links.map(([id,href,icon,label])=><a class:list={{active:active===id}} href={href}><span>{icon}</span>{label}</a>)}</nav>
+      <a class="admin-user" href={profileHref} aria-label="Abrir mi perfil">{avatar?<img src={avatar} alt="Foto de perfil"/>:<span>{initials}</span>}<div><b>{user?.name??'Equipo SAPERE'}</b><small>{roleLabel}</small></div></a>
+      <a class="student-link" href="/aula?preview=1">◉ Vista de estudiante</a>
+      <button class="student-link admin-logout" type="button">Cerrar sesión</button>
+    </aside>
+    <div class="admin-main">
+      <header>
+        <button class="admin-menu" type="button" aria-label="Abrir administración" aria-expanded="false">☰</button>
+        <div><span class="eyebrow">Gestión SAPERE</span><b>{title}</b></div>
+        <div class="admin-actions"><a href="/aula?preview=1">Vista estudiante ↗</a><a href="/" target="_blank">Sitio público ↗</a></div>
+      </header>
+      <main id="admin-content"><slot/></main>
+    </div>
+    <script is:inline src="/admin-editor.js"></script>
+    <script>const menu=document.querySelector<HTMLButtonElement>('.admin-menu');const side=document.querySelector<HTMLElement>('.admin-sidebar');menu?.addEventListener('click',()=>{const open=side?.classList.toggle('open')??false;menu.setAttribute('aria-expanded',String(open))});</script>
+  </body>
+</html>
+<style>
+.admin-shell{min-height:100vh;background:#f5f3ee;display:flex}.admin-sidebar{width:255px;background:#4f514b;color:white;position:fixed;inset:0 auto 0 0;padding:1.4rem 1rem;display:flex;flex-direction:column;z-index:30;overflow:auto}.admin-sidebar>.brand{margin:.2rem .5rem 1rem}.mode{background:rgba(255,255,255,.09);border-radius:13px;padding:.7rem .9rem;display:flex;flex-direction:column;margin-bottom:1rem}.mode span{font-size:.69rem;font-weight:850}.mode small{font-size:.56rem;opacity:.72;margin-top:.15rem}.admin-sidebar nav{display:grid;gap:.22rem}.admin-sidebar nav a{display:flex;align-items:center;gap:.75rem;text-decoration:none;padding:.65rem .8rem;border-radius:12px;font-size:.7rem;opacity:.8}.admin-sidebar nav a:hover,.admin-sidebar nav a.active{background:rgba(255,255,255,.13);opacity:1}.admin-sidebar nav a span{width:20px;text-align:center}.admin-user{margin-top:auto;border-top:1px solid rgba(255,255,255,.12);padding:1rem .5rem;display:flex;gap:.6rem;align-items:center;color:inherit;text-decoration:none;border-radius:12px}.admin-user:hover{background:rgba(255,255,255,.08)}.admin-user>span,.admin-user>img{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;object-fit:cover;flex:none}.admin-user>span{background:#d49b82;font-size:.65rem;font-weight:850}.admin-user div{display:flex;flex-direction:column}.admin-user b{font-size:.66rem}.admin-user small{font-size:.55rem;opacity:.7}.student-link{font-size:.63rem;text-decoration:none;opacity:.72;margin:.3rem .5rem}.admin-logout{border:0;background:none;color:inherit;text-align:left;cursor:pointer}.admin-main{margin-left:255px;flex:1;min-width:0}.admin-main>header{height:74px;background:#fff;border-bottom:1px solid rgba(74,70,67,.08);display:flex;align-items:center;justify-content:space-between;padding:0 2rem;position:sticky;top:0;z-index:10}.admin-main>header>div:first-of-type{display:flex;flex-direction:column}.admin-main>header b{font-size:.9rem;margin-top:.15rem}.admin-actions{display:flex;align-items:center;gap:.8rem}.admin-actions a{font-size:.65rem;font-weight:800}.admin-main>main{padding:2rem;max-width:1280px;margin:auto}.admin-menu{display:none;border:0;background:#eeeae4;border-radius:9px;width:38px;height:38px}
+@media(max-width:800px){.admin-sidebar{transform:translateX(-100%);transition:.2s}.admin-sidebar.open{transform:none;box-shadow:14px 0 35px rgba(0,0,0,.2)}.admin-main{margin-left:0}.admin-main>main{padding:1rem}.admin-actions a{display:none}.admin-menu{display:block}}
+</style>

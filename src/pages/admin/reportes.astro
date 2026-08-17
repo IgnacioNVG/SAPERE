@@ -1,0 +1,16 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';const db=Astro.locals.db;
+const rows=db?await db.prepare(`WITH progress AS (
+  SELECT e.id enrollment_id,e.course_slug,COUNT(l.id) total,SUM(CASE WHEN lp.status IN ('completed','approved') THEN 1 ELSE 0 END) done
+  FROM enrollments e LEFT JOIN lessons l ON l.course_slug=e.course_slug AND l.status='published' AND l.required=1
+  LEFT JOIN lesson_progress lp ON lp.enrollment_id=e.id AND lp.lesson_id=l.id GROUP BY e.id
+), evaluation AS (SELECT e.course_slug,AVG(ea.score) average_score FROM evaluation_attempts ea JOIN enrollments e ON e.id=ea.enrollment_id WHERE ea.status='graded' GROUP BY e.course_slug)
+SELECT c.slug,c.title,c.status,COUNT(DISTINCT e.id) students,
+  COALESCE(ROUND(AVG(CASE WHEN p.total>0 THEN p.done*100.0/p.total ELSE 0 END)),0) average_progress,
+  COALESCE(ROUND(ev.average_score),0) average_score,
+  SUM(CASE WHEN e.status='completed' THEN 1 ELSE 0 END) completed
+FROM courses c LEFT JOIN enrollments e ON e.course_slug=c.slug LEFT JOIN progress p ON p.enrollment_id=e.id LEFT JOIN evaluation ev ON ev.course_slug=c.slug
+WHERE c.status!='archived' GROUP BY c.slug ORDER BY c.title`).all<any>():{results:[]};
+---
+<AdminLayout title="Reportes" active="reportes"><header class="page-header"><div><span class="eyebrow">Trazabilidad formativa</span><h1>Reportes</h1><p>Consulta avance, evaluaciones, asistencia, bitácora y actividad por curso y participante.</p></div></header><div class="report-grid">{rows.results.map((row:any)=><article class="panel report"><header><span class="eyebrow">{row.status==='published'?'Publicado':'Borrador'}</span><h2>{row.title}</h2></header><div class="metrics"><div><b>{row.students}</b><span>participantes</span></div><div><b>{row.average_progress}%</b><span>avance promedio</span></div><div><b>{row.average_score}%</b><span>evaluaciones</span></div><div><b>{row.completed}</b><span>completados</span></div></div><footer><a href={`/admin/reportes/${row.slug}`}>Ver reporte detallado →</a><a href={`/api/admin/reports/${row.slug}.csv`}>Descargar CSV ↓</a></footer></article>)}</div></AdminLayout>
+<style>.report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.report h2{font-size:1.1rem}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}.metrics div{display:flex;flex-direction:column;background:#f4f1eb;border-radius:11px;padding:.7rem}.metrics b{font-size:1.15rem;color:#66745f}.metrics span{font-size:.52rem;color:var(--muted)}.report footer{display:flex;justify-content:space-between;margin-top:1rem;padding-top:.8rem;border-top:1px solid rgba(74,70,67,.08)}.report footer a{font-size:.58rem;font-weight:800}@media(max-width:900px){.report-grid{grid-template-columns:1fr}}@media(max-width:520px){.metrics{grid-template-columns:1fr 1fr}}</style>

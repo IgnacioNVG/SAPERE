@@ -1,0 +1,73 @@
+---
+import FileDrop from './FileDrop.astro';
+import type {UserProfile} from '../lib/campus-db';
+
+interface Props {
+  profile: UserProfile;
+  saved?: boolean;
+  returnTo: '/aula/perfil' | '/admin/perfil';
+}
+
+const {profile,saved=false,returnTo}=Astro.props;
+const initials=profile.name.split(/\s+/).map(part=>part[0]).join('').slice(0,2).toUpperCase();
+const isStudent=profile.role==='student';
+const workspaceLabel=profile.role==='admin'?'Administración web':'Equipo docente y editorial';
+---
+
+<header class="page-header"><div><span class="eyebrow">Tu cuenta</span><h1>Mi perfil</h1><p>Mantén actualizados tus datos y la fotografía que identifica tu cuenta.</p></div></header>
+{saved&&<div class="success">✓ Tu perfil y tu fotografía quedaron guardados.</div>}
+<form class="profile-grid" method="post" action="/api/profile" enctype="multipart/form-data">
+  <input type="hidden" name="_return" value={returnTo}/>
+  <aside class="panel profile-card">
+    <div class="avatar" id="profile-avatar-preview">
+      {profile.avatarAssetId?<img src={`/api/profile/avatar/${profile.avatarAssetId}`} alt="Foto de perfil"/>:<span>{initials}</span>}
+    </div>
+    <h2>{profile.name}</h2>
+    <p>{profile.profession||'Perfil SAPERE'}</p>
+    <span>{profile.email}</span>
+    <div class="photo-edit">
+      <FileDrop compact id="profile-avatar" name="avatar" title="Arrastra tu nueva foto" help="JPG, PNG o WebP · máximo 5 MB" accept="image/jpeg,image/png,image/webp" actionLabel="Elegir fotografía" previewTarget="#profile-avatar-preview"/>
+      <small>Verás la fotografía arriba antes de guardarla. El cambio se aplica al presionar “Guardar perfil”.</small>
+    </div>
+    {isStudent?<>
+      <hr/>
+      <b>Tu recorrido formativo</b>
+      <dl>
+        <div><dt>Cursos activos</dt><dd>{profile.activeCourses}</dd></div>
+        <div><dt>Completados</dt><dd>{profile.completedCourses}</dd></div>
+        <div><dt>Certificados disponibles</dt><dd>{profile.completedCourses}</dd></div>
+      </dl>
+    </>:<div class="staff-space">
+      <span class="eyebrow">Perfil de trabajo</span>
+      <b>{workspaceLabel}</b>
+      <p>Tu espacio prioriza la coordinación de la consultora. Los indicadores de cursos y certificados personales se muestran solo a estudiantes.</p>
+      <div><a href="/admin">Ir al espacio de trabajo</a><a href="/admin/calendario">Ver calendario</a></div>
+    </div>}
+  </aside>
+  <section class="panel form-card">
+    <div class="form-intro"><span class="eyebrow">Datos personales</span><h2>Información de tu perfil</h2><p>La fotografía y estos datos se guardan juntos. Tu correo identifica tu acceso y no se modifica desde aquí.</p></div>
+    <div class="profile-fields">
+      <div class="two"><label>Nombre completo<input name="name" value={profile.name} required maxlength="120"/></label><label>Pronombre<input name="pronouns" value={profile.pronouns} placeholder="Ej. ella, él, elle" maxlength="60"/></label></div>
+      <div class="two"><label>Correo electrónico<input type="email" value={profile.email} readonly/></label><label>Número de contacto<input name="phone" value={profile.phone} inputmode="tel" maxlength="40"/></label></div>
+      <div class="two"><label>Profesión o rol<input name="profession" value={profile.profession} maxlength="120"/></label><label>Organización<input name="organization" value={profile.organization} maxlength="160"/></label></div>
+      <label>Región o territorio<input name="region" value={profile.region} maxlength="100"/></label>
+      <label>Biografía breve<textarea name="bio" rows="4" maxlength="800">{profile.bio}</textarea></label>
+      <label>Otra información opcional<textarea name="extraInfo" rows="3" maxlength="1200" placeholder="Intereses, necesidades de accesibilidad u otra información que quieras compartir.">{profile.extraInfo}</textarea></label>
+      <div class="actions"><button class="button button-sage" type="submit">Guardar perfil</button></div>
+    </div>
+  </section>
+</form>
+
+<style>
+  .success{background:#e7eee2;color:#56634f;border-radius:14px;padding:.85rem 1rem;font-size:.75rem;font-weight:800;margin-bottom:1rem}
+  .profile-grid{display:grid;grid-template-columns:290px minmax(0,1fr);gap:1.3rem}
+  .profile-card{text-align:center;align-self:start}.avatar{width:112px;height:112px;border-radius:50%;margin:0 auto 1rem;background:#dfe6da;display:grid;place-items:center;overflow:hidden;color:#56634f;font-size:1.4rem;font-weight:850;border:4px solid #fff;box-shadow:0 8px 24px rgba(74,70,67,.1)}
+  .avatar img{width:100%;height:100%;object-fit:cover}.avatar.has-preview{outline:3px solid #aab9a2}
+  .profile-card h2{font-size:1.25rem;margin:.3rem 0}.profile-card>p,.profile-card>span{font-size:.7rem;color:var(--muted)}
+  .profile-card hr{border:0;border-top:1px solid rgba(74,70,67,.08);margin:1.3rem 0}.profile-card>b{display:block;text-align:left;font-size:.72rem}.profile-card dl{margin:.5rem 0 0}.profile-card dl div{display:flex;justify-content:space-between;padding:.55rem 0;border-bottom:1px solid rgba(74,70,67,.06);font-size:.65rem}.profile-card dd{font-weight:850}
+  .staff-space{display:grid;gap:.4rem;margin-top:1.2rem;padding:1rem;text-align:left;background:#eef1e9;border-radius:15px}.staff-space>b{font-size:.72rem}.staff-space>p{font-size:.57rem;line-height:1.55;color:var(--muted);margin:0}.staff-space>div{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.3rem}.staff-space a{border-radius:9px;background:#fff;padding:.48rem .58rem;font-size:.52rem;font-weight:850;text-decoration:none}
+  .photo-edit{display:grid;gap:.45rem;margin-top:1rem;text-align:left;background:#f5f2ed;border-radius:14px;padding:.7rem}.photo-edit>small{font-size:.52rem;line-height:1.5;color:var(--muted)}
+  .form-intro{border-bottom:1px solid rgba(74,70,67,.08);padding-bottom:1rem;margin-bottom:1rem}.form-intro h2{margin:.3rem 0}.form-intro p{font-size:.68rem;color:var(--muted);margin:0}.profile-fields{display:grid;gap:1rem}.profile-fields label{display:grid;gap:.4rem;font-size:.64rem;font-weight:800}.profile-fields input,.profile-fields textarea{width:100%;border:1px solid rgba(74,70,67,.13);border-radius:10px;background:#fff;padding:.75rem;color:var(--ink)}.profile-fields input[readonly]{background:#f2efea;color:#7b746f}.two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.actions{display:flex;justify-content:flex-end}
+  @media(max-width:800px){.profile-grid{grid-template-columns:1fr}.profile-card{display:grid;grid-template-columns:90px 1fr;text-align:left}.profile-card .avatar{grid-row:1/5;width:82px;height:82px}.profile-card .photo-edit,.profile-card hr,.profile-card>b,.profile-card dl,.profile-card .staff-space{grid-column:1/-1}}
+  @media(max-width:560px){.two{grid-template-columns:1fr}}
+</style>
